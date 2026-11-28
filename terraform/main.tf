@@ -168,6 +168,39 @@ resource "upcloud_firewall_rules" "nodes" {
     protocol               = "udp"
   }
 
+  # the firewall doesn't track udp/icmp: exit node traffic is masqueraded
+  # (source port kept), so replies come back to the client's ephemeral port
+  # (linux 32768-60999, macos/ios 49152-65535). Nothing listens there except
+  # cilium wireguard on 51871, left closed.
+  firewall_rule {
+    action                 = "accept"
+    comment                = "Allow UDP replies to exit node clients"
+    destination_port_start = "32768"
+    destination_port_end   = "51870"
+    direction              = "in"
+    family                 = "IPv4"
+    protocol               = "udp"
+  }
+
+  firewall_rule {
+    action                 = "accept"
+    comment                = "Allow UDP replies to exit node clients"
+    destination_port_start = "51872"
+    destination_port_end   = "65535"
+    direction              = "in"
+    family                 = "IPv4"
+    protocol               = "udp"
+  }
+
+  # ping replies, plus unreachable/frag-needed for path mtu discovery
+  firewall_rule {
+    action    = "accept"
+    comment   = "Allow ICMP"
+    direction = "in"
+    family    = "IPv4"
+    protocol  = "icmp"
+  }
+
   firewall_rule {
     action    = "drop"
     direction = "in"
