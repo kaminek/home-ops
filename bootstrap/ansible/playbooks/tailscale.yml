@@ -17,3 +17,55 @@
         tailscale_oauth_ephemeral: false
         tailscale_oauth_preauthorized: true
         state: latest
+  tasks:
+    # upcloud firewall doesn't track udp: pin exit node udp nat to the one port
+    # range opened in terraform (outside ip_local_port_range 32768-60999).
+    # runs before ts-postrouting (srcnat 100); first nat decision wins
+    - name: Exit node | Pin udp nat ports
+      ansible.builtin.copy:
+        dest: /etc/nftables-tailscale-exit.nft
+        content: |
+          table ip tailscale_exit
+          delete table ip tailscale_exit
+          table ip tailscale_exit {
+            chain postrouting {
+              type nat hook postrouting priority srcnat - 10; policy accept;
+              # 0x40000: tailscale's forwarded-packet mark
+              meta mark & 0x00ff0000 == 0x00040000 meta l4proto udp masquerade to :64000-64099
+            }
+          }
+        mode: "0644"
+      notify: Restart tailscale-exit-nat
+
+    - name: Exit node | Load nat rule on boot
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/tailscale-exit-nat.service
+        content: |
+          [Unit]
+          Description=Pin tailscale exit node udp nat ports
+          After=network-pre.target
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=true
+          ExecStart=/usr/sbin/nft -f /etc/nftables-tailscale-exit.nft
+          ExecStop=/usr/sbin/nft delete table ip tailscale_exit
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: "0644"
+      notify: Restart tailscale-exit-nat
+
+    - name: Exit node | Enable nat rule
+      ansible.builtin.systemd:
+        name: tailscale-exit-nat
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart tailscale-exit-nat
+      ansible.builtin.systemd:
+        name: tailscale-exit-nat
+        state: restarted
+        daemon_reload: true
