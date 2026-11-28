@@ -180,6 +180,16 @@ resource "upcloud_firewall_rules" "nodes" {
     protocol               = "udp"
   }
 
+  # echo reply only: ping through the exit node, nodes still don't answer pings
+  firewall_rule {
+    action    = "accept"
+    comment   = "Allow ping replies"
+    direction = "in"
+    family    = "IPv4"
+    protocol  = "icmp"
+    icmp_type = "0"
+  }
+
   firewall_rule {
     action    = "drop"
     direction = "in"
