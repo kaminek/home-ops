@@ -168,6 +168,18 @@ resource "upcloud_firewall_rules" "nodes" {
     protocol               = "udp"
   }
 
+  # the firewall doesn't track udp: exit node udp is nat'd to this range only
+  # (nftables rule, bootstrap/ansible/playbooks/tailscale.yml)
+  firewall_rule {
+    action                 = "accept"
+    comment                = "Allow UDP replies to Tailscale exit node clients"
+    destination_port_start = "64000"
+    destination_port_end   = "64099"
+    direction              = "in"
+    family                 = "IPv4"
+    protocol               = "udp"
+  }
+
   firewall_rule {
     action    = "drop"
     direction = "in"
