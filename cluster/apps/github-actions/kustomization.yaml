@@ -6,3 +6,4 @@ resources:
   - namespace.yaml
   - controller/ks.yaml
   - runner-set/ks.yaml
+  - bazel-remote/ks.yaml
