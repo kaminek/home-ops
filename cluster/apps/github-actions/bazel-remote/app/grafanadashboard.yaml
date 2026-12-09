@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: bazel-remote
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  datasources:
+    - datasourceName: prometheus
+      inputName: DS_PROMETHEUS
+  # from ankoh/dashql@04a91d6 infra/bazel-cache/grafana/dashboard.json (MPL-2.0):
+  # hardcoded datasource uid -> ${DS_PROMETHEUS}, queries scoped to job="bazel-remote"
+  configMapRef:
+    name: bazel-remote-dashboard
+    key: dashboard.json
