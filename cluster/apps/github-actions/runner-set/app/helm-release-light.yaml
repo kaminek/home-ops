@@ -46,3 +46,7 @@ spec:
             # chart's dind-preset command is dropped if not repeated here
             command: ["/home/runner/run.sh"]
             image: ghcr.io/actions/actions-runner:2.338.2
+            env:
+              # enables moon remote cache (bazel-remote) for every repo
+              - name: MOON_REMOTE_HOST
+                value: grpc://bazel-remote.github-actions.svc.cluster.local:9092

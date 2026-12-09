@@ -1,0 +1,93 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: bazel-remote
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    # moon remote cache (bazel RE v2 api). in-cluster only, no auth: only
+    # ARC runners reach it via grpc://bazel-remote.github-actions.svc:9092
+    controllers:
+      bazel-remote:
+        type: statefulset
+        replicas: 1
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            fsGroupChangePolicy: OnRootMismatch
+        containers:
+          app:
+            image:
+              repository: docker.io/buchgr/bazel-remote-cache
+              tag: v2.6.4
+            # image entrypoint already sets --dir=/data --http_address=:8080.
+            # storage_mode must match moon's remote.cache.compression (zstd)
+            args:
+              - --max_size=15
+              - --storage_mode=zstd
+              - --grpc_address=0.0.0.0:9092
+              # serves /metrics for the servicemonitor
+              - --enable_endpoint_metrics
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 8080
+              readiness: *probe
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+        statefulset:
+          volumeClaimTemplates:
+            # ponytail: hostpath, cache lost if node dies; it's a cache
+            - name: data
+              storageClass: openebs-hostpath
+              accessMode: ReadWriteOnce
+              size: 20Gi
+              globalMounts:
+                - path: /data
+    service:
+      app:
+        controller: bazel-remote
+        ports:
+          http:
+            port: 8080
+          grpc:
+            port: 9092
+            appProtocol: kubernetes.io/h2c
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: http
