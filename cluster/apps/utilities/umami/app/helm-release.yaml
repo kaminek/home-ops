@@ -34,7 +34,7 @@ spec:
           main:
             image:
               repository: ghcr.io/umami-software/umami
-              tag: 3.5.0
+              tag: 3.5.1
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false
